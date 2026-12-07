@@ -19,6 +19,21 @@ namespace Eto
 		}
 
 		[StructLayout(LayoutKind.Sequential)]
+		public struct COMBOBOXINFO
+		{
+			public int cbSize;
+			public RECT rcItem;
+			public RECT rcButton;
+			public int stateButton;
+			public IntPtr hwndCombo;
+			public IntPtr hwndItem;
+			public IntPtr hwndList;
+		}
+
+		[DllImport("user32.dll")]
+		public static extern bool GetComboBoxInfo(IntPtr hwndCombo, ref COMBOBOXINFO pcbi);
+
+		[StructLayout(LayoutKind.Sequential)]
 		public struct POINT
 		{
 			public int x;
@@ -184,6 +199,8 @@ namespace Eto
 			CLEAR = 0x0303,
 			CLIPBOARDUPDATE = 0x031D,
 
+			BCM_SETIMAGELIST = 0x1602,
+			PAINT = 0x0F,
 			ERASEBKGND = 0x14,
 
 			TV_FIRST = 0x1100,
@@ -310,6 +327,11 @@ namespace Eto
 				buttons |= swf.MouseButtons.XButton2;
 			return buttons;
 		}
+
+		[DllImport("user32.dll")]
+		public static extern short GetKeyState(int nVirtKey);
+
+		public static bool IsKeyDown(swf.Keys key) => GetKeyState((int)key) < 0;
 
 		[DllImport("user32.dll")]
 		[return: MarshalAs(UnmanagedType.Bool)]
@@ -454,10 +476,43 @@ namespace Eto
 		[DllImport("user32.dll", CharSet = CharSet.Auto)]
 		public static extern IntPtr SendMessage(IntPtr hWnd, WM wMsg, IntPtr wParam, ref RECT lParam);
 
+		[StructLayout(LayoutKind.Sequential)]
+		public struct BUTTON_IMAGELIST
+		{
+			public IntPtr himl;
+			public RECT margin;
+			public BUTTON_IMAGELIST_ALIGN uAlign;
+		}
+
+		public enum BUTTON_IMAGELIST_ALIGN : uint
+		{
+			LEFT = 0,
+			RIGHT = 1,
+			TOP = 2,
+			BOTTOM = 3,
+			CENTER = 4
+		}
+
+		[DllImport("user32.dll")]
+		public static extern IntPtr SendMessage(IntPtr hWnd, WM wMsg, IntPtr wParam, ref BUTTON_IMAGELIST lParam);
+
 
 		[DllImport("user32.dll", CharSet = CharSet.Auto)]
 		public static extern bool PeekMessage(ref swf.Message wMsg, IntPtr hwnd, int msgMin, int msgMax, int remove);
 
+
+		[DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+		static extern bool PeekMessage(out MSG msg, IntPtr hwnd, uint msgMin, uint msgMax, uint remove);
+
+		/// <summary>
+		/// Handles messages other threads are waiting on us to process (via SendMessage), without dispatching queued messages.
+		/// </summary>
+		public static void ProcessSentMessages()
+		{
+			const uint PM_NOREMOVE = 0;
+			const uint PM_QS_SENDMESSAGE = 0x0040 << 16;
+			PeekMessage(out _, IntPtr.Zero, 0, 0, PM_NOREMOVE | PM_QS_SENDMESSAGE);
+		}
 
 		public static swf.Message? GetNextMessage(swf.Control ctl, params WM[] wMsg)
 		{

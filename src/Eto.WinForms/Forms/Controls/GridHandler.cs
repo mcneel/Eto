@@ -40,6 +40,14 @@ namespace Eto.WinForms.Forms.Controls
 
 			public EtoDataGridView() { DoubleBuffered = true; }
 
+			protected override void OnPaint(swf.PaintEventArgs e)
+			{
+				base.OnPaint(e);
+				// the grid paints its line border with ControlText, which is white in dark mode
+				if (BorderStyle == swf.BorderStyle.FixedSingle && WinConversions.IsDarkMode)
+					e.Graphics.DrawRectangle(sd.SystemPens.ControlDarkDark, 0, 0, Width - 1, Height - 1);
+			}
+
 			sd.Size GetSizeWithData(sd.Size proposedSize)
 			{
 				int width = RowHeadersWidth;
@@ -125,6 +133,14 @@ namespace Eto.WinForms.Forms.Controls
 				AutoSizeColumnsMode = swf.DataGridViewAutoSizeColumnsMode.DisplayedCells,
 				ColumnHeadersHeightSizeMode = swf.DataGridViewColumnHeadersHeightSizeMode.DisableResizing
 			};
+			if (WinConversions.IsDarkMode)
+			{
+				// the themed header is always light, so draw it flat with the dark system colours
+				Control.EnableHeadersVisualStyles = false;
+				var headerStyle = Control.ColumnHeadersDefaultCellStyle;
+				headerStyle.BackColor = headerStyle.SelectionBackColor = sd.SystemColors.Control;
+				headerStyle.ForeColor = headerStyle.SelectionForeColor = sd.SystemColors.ControlText;
+			}
 			Control.CellValueNeeded += (sender, e) =>
 			{
 				var item = GetItemAtRow(e.RowIndex);
@@ -543,11 +559,18 @@ namespace Eto.WinForms.Forms.Controls
 
 		public void SelectRow(int row)
 		{
-			if (!AllowMultipleSelection)
-				Control.CurrentCell = Control.Rows[row].Cells[0];
-			else
-				Control.Rows[row].Selected = true;
+			// an explicit selection must not be cleared as the grid's automatic first selection
 			isFirstSelection = false;
+			var gridRow = Control.Rows[row];
+			if (!AllowMultipleSelection)
+			{
+				Control.CurrentCell = gridRow.Cells[0];
+				// setting the cell that is already current doesn't select it again after ClearSelection
+				if (!gridRow.Selected)
+					gridRow.Selected = true;
+			}
+			else
+				gridRow.Selected = true;
 		}
 
 		public void UnselectRow(int row)
