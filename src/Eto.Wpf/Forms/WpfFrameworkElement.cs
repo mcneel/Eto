@@ -382,9 +382,7 @@ namespace Eto.Wpf.Forms
 		{
 			if (FocusControl.IsLoaded)
 			{
-				swc.ToolTipService.SetIsEnabled(Control, false);
-				FocusControl.Focus();
-				swc.ToolTipService.SetIsEnabled(Control, true);
+				FocusNow();
 			}
 			else
 			{
@@ -395,10 +393,26 @@ namespace Eto.Wpf.Forms
 
 		void HandleFocus(object sender, sw.RoutedEventArgs e)
 		{
-			swc.ToolTipService.SetIsEnabled(Control, false);
-			FocusControl.Focus();
-			swc.ToolTipService.SetIsEnabled(Control, true);
+			FocusNow();
 			FocusControl.Loaded -= HandleFocus;
+		}
+
+		void FocusNow()
+		{
+			swc.ToolTipService.SetIsEnabled(Control, false);
+			try
+			{
+				FocusControl.Focus();
+			}
+			catch (NullReferenceException) when (sw.PresentationSource.FromVisual(FocusControl) == null)
+			{
+				// Win32 SetFocus sends activation messages before it returns, so a handler of those can close
+				// the window mid-call; WPF then reads its disposed HwndSource and throws.
+			}
+			finally
+			{
+				swc.ToolTipService.SetIsEnabled(Control, true);
+			}
 		}
 
 		public virtual bool HasFocus
